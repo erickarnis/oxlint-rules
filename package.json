@@ -1,0 +1,19 @@
+{
+  "name": "oxlint-rules",
+  "version": "0.1.0",
+  "description": "Vendor-first custom Oxlint rules for PostgreSQL, Kysely, and TypeScript.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint",
+    "check": "bun run typecheck && bun run lint && bun test"
+  },
+  "devDependencies": {
+    "@oxlint/plugins": "^1.95.0",
+    "@types/bun": "latest",
+    "oxlint": "^1.95.0",
+    "typescript": "^5.8.0"
+  }
+}
