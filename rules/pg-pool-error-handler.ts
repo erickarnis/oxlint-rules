@@ -1,9 +1,5 @@
 import { defineRule, type ESTree } from "@oxlint/plugins"
 
-interface Options {
-  packages?: string[]
-}
-
 interface ScopeFrame {
   pools: Map<string, ESTree.Node>
   handled: Set<string>
@@ -23,9 +19,9 @@ const isErrorListenerCall = (node: ESTree.Node): boolean =>
 const hasChainedErrorListener = (node: ESTree.NewExpression): boolean => {
   let current: ESTree.Node = node
   while (
-    current.parent?.type === "MemberExpression" &&
+    current.parent.type === "MemberExpression" &&
     current.parent.object === current &&
-    current.parent.parent?.type === "CallExpression" &&
+    current.parent.parent.type === "CallExpression" &&
     current.parent.parent.callee === current.parent
   ) {
     const call: ESTree.CallExpression = current.parent.parent
@@ -77,8 +73,15 @@ export const pgPoolErrorHandlerRule = defineRule({
     },
   },
   create(context) {
-    const rawOptions = context.options[0] as Options | undefined
-    const packages = new Set(rawOptions?.packages ?? DEFAULT_PACKAGES)
+    const raw: unknown = context.options[0]
+    const configuredPackages =
+      typeof raw === "object" &&
+      raw !== null &&
+      "packages" in raw &&
+      Array.isArray(raw.packages)
+        ? raw.packages.filter((p): p is string => typeof p === "string")
+        : DEFAULT_PACKAGES
+    const packages = new Set(configuredPackages)
 
     const poolConstructors = new Set<string>()
     const pgNamespaces = new Set<string>()
@@ -177,7 +180,7 @@ export const pgPoolErrorHandlerRule = defineRule({
 
         const parent = node.parent
         if (
-          parent?.type === "VariableDeclarator" &&
+          parent.type === "VariableDeclarator" &&
           parent.init === node &&
           parent.id.type === "Identifier"
         ) {
@@ -185,10 +188,7 @@ export const pgPoolErrorHandlerRule = defineRule({
           return
         }
 
-        if (
-          parent?.type === "AssignmentExpression" &&
-          parent.right === node
-        ) {
+        if (parent.type === "AssignmentExpression" && parent.right === node) {
           const key = getReceiverKey(parent.left)
           if (key) {
             recordPool(key, node)

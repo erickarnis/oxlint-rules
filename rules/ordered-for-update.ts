@@ -1,13 +1,5 @@
 import { defineRule, type ESTree } from "@oxlint/plugins"
 
-interface Options {
-  /**
-   * Helper functions that execute a multi-row query builder passed as their
-   * first argument (e.g. ["selectRows"]).
-   */
-  wrappers?: string[]
-}
-
 const LOCK_METHODS = new Set(["forUpdate", "forNoKeyUpdate"])
 const ORDER_METHODS = new Set(["orderBy", "orderByRaw"])
 const SINGLE_ROW_METHODS = new Set([
@@ -54,9 +46,9 @@ const inspectChain = (node: ESTree.Node): ChainInfo => {
 
 const isOutermostChainCall = (node: ESTree.CallExpression): boolean =>
   !(
-    node.parent?.type === "MemberExpression" &&
+    node.parent.type === "MemberExpression" &&
     node.parent.object === node &&
-    node.parent.parent?.type === "CallExpression" &&
+    node.parent.parent.type === "CallExpression" &&
     node.parent.parent.callee === node.parent
   )
 
@@ -66,7 +58,7 @@ const isPassedToWrapper = (
 ): boolean => {
   if (wrappers.size === 0) return false
   const parent = node.parent
-  if (parent?.type !== "CallExpression" || parent.arguments[0] !== node) {
+  if (parent.type !== "CallExpression" || parent.arguments[0] !== node) {
     return false
   }
   if (parent.callee.type === "Identifier") {
@@ -110,8 +102,15 @@ export const orderedForUpdateRule = defineRule({
     },
   },
   create(context) {
-    const rawOptions = context.options[0] as Options | undefined
-    const wrappers = new Set(rawOptions?.wrappers ?? [])
+    const raw: unknown = context.options[0]
+    const configuredWrappers =
+      typeof raw === "object" &&
+      raw !== null &&
+      "wrappers" in raw &&
+      Array.isArray(raw.wrappers)
+        ? raw.wrappers.filter((w): w is string => typeof w === "string")
+        : []
+    const wrappers = new Set(configuredWrappers)
 
     return {
       CallExpression(node) {

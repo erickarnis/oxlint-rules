@@ -7,7 +7,22 @@ const isUndefinedExpression = (node: ESTree.Node | null | undefined): boolean =>
   return false
 }
 
-const isSilentHandler = (node: ESTree.Node | null | undefined): boolean => {
+const isResultDiscarded = (node: ESTree.CallExpression): boolean => {
+  const parent = node.parent
+  if (parent.type === "ExpressionStatement") return true
+  if (
+    parent.type === "AwaitExpression" &&
+    parent.parent.type === "ExpressionStatement"
+  ) {
+    return true
+  }
+  return false
+}
+
+const isSilentHandler = (
+  node: ESTree.Node | null | undefined,
+  resultDiscarded: boolean
+): boolean => {
   if (!node) return false
   if (
     node.type !== "ArrowFunctionExpression" &&
@@ -20,6 +35,7 @@ const isSilentHandler = (node: ESTree.Node | null | undefined): boolean => {
   if (body.type === "BlockStatement") {
     if (body.body.length === 0) return true
     if (
+      resultDiscarded &&
       body.body.length === 1 &&
       body.body[0]?.type === "ReturnStatement" &&
       isUndefinedExpression(body.body[0].argument)
@@ -28,7 +44,7 @@ const isSilentHandler = (node: ESTree.Node | null | undefined): boolean => {
     }
     return false
   }
-  return isUndefinedExpression(body)
+  return resultDiscarded && isUndefinedExpression(body)
 }
 
 /**
@@ -64,7 +80,7 @@ export const noSilentCatchRule = defineRule({
               ? node.arguments[1]
               : undefined
 
-        if (isSilentHandler(handler)) {
+        if (isSilentHandler(handler, isResultDiscarded(node))) {
           context.report({ node, messageId: "silent" })
         }
       },

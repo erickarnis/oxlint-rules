@@ -1,20 +1,5 @@
 import { defineRule, type ESTree } from "@oxlint/plugins"
 
-interface Options {
-  /** Tagged template identifier to inspect. Defaults to "sql". */
-  tag?: string
-  /**
-   * Whether ::bigint / ::int8 casts decode to JavaScript numbers in your driver.
-   * Defaults to false (node-postgres decodes int8 as string by default).
-   */
-  allowBigintCast?: boolean
-  /**
-   * Also flag uncast count(...) calls in sql<number> templates when
-   * allowBigintCast is false. Defaults to false.
-   */
-  includeCount?: boolean
-}
-
 const SAFE_NUMBER_TYPES =
   "(?:int|int2|int4|integer|smallint|float4|float8|real|double\\s+precision)"
 const BIGINT_TYPES = "(?:int8|bigint)"
@@ -132,7 +117,7 @@ const isNumericTypeArgument = (
 const isSqlOnlyClauseArgument = (
   node: ESTree.TaggedTemplateExpression
 ): boolean =>
-  node.parent?.type === "CallExpression" &&
+  node.parent.type === "CallExpression" &&
   node.parent.callee.type === "MemberExpression" &&
   node.parent.callee.property.type === "Identifier" &&
   SQL_CLAUSE_ONLY_METHODS.has(node.parent.callee.property.name)
@@ -165,10 +150,17 @@ export const sqlNumericAggregateRule = defineRule({
     },
   },
   create(context) {
-    const rawOptions = context.options[0] as Options | undefined
-    const tag = rawOptions?.tag ?? "sql"
-    const allowBigintCast = rawOptions?.allowBigintCast ?? false
-    const includeCount = (rawOptions?.includeCount ?? false) && !allowBigintCast
+    const raw: unknown = context.options[0]
+    const opts = typeof raw === "object" && raw !== null ? raw : {}
+    const tag = "tag" in opts && typeof opts.tag === "string" ? opts.tag : "sql"
+    const allowBigintCast =
+      "allowBigintCast" in opts && typeof opts.allowBigintCast === "boolean"
+        ? opts.allowBigintCast
+        : false
+    const includeCount =
+      "includeCount" in opts && typeof opts.includeCount === "boolean"
+        ? opts.includeCount && !allowBigintCast
+        : false
 
     const typePattern = buildTypePattern(allowBigintCast)
     const castSuffixRe = new RegExp(`^\\s*::\\s*${typePattern}\\b`, "i")

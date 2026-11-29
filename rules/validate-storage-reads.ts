@@ -1,12 +1,5 @@
 import { defineRule, type ESTree } from "@oxlint/plugins"
 
-interface Options {
-  /**
-   * Function or method names recognized as runtime schema validators.
-   */
-  validators?: string[]
-}
-
 interface ScopeFrame {
   storageVars: Set<string>
   pendingParsed: Map<string, ESTree.Node>
@@ -121,8 +114,15 @@ export const validateStorageReadsRule = defineRule({
     },
   },
   create(context) {
-    const rawOptions = context.options[0] as Options | undefined
-    const validators = new Set(rawOptions?.validators ?? DEFAULT_VALIDATORS)
+    const raw: unknown = context.options[0]
+    const configuredValidators =
+      typeof raw === "object" &&
+      raw !== null &&
+      "validators" in raw &&
+      Array.isArray(raw.validators)
+        ? raw.validators.filter((v): v is string => typeof v === "string")
+        : DEFAULT_VALIDATORS
+    const validators = new Set(configuredValidators)
     const scopes: ScopeFrame[] = []
 
     const pushScope = () => {
@@ -198,7 +198,7 @@ export const validateStorageReadsRule = defineRule({
 
         // Two-step: const parsed = JSON.parse(raw); schema.safeParse(parsed)
         if (
-          node.parent?.type === "VariableDeclarator" &&
+          node.parent.type === "VariableDeclarator" &&
           node.parent.init === node &&
           node.parent.id.type === "Identifier"
         ) {

@@ -331,7 +331,9 @@ describe("no-silent-catch", () => {
         p.catch((err) => console.error(err))
         p.catch(() => null)
         p.catch(() => "fallback")
+        const maybe = await p.catch(() => undefined)
         p.then((v) => v)
+        export { maybe }
         `,
         "no-silent-catch"
       )
